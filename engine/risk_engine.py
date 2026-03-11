@@ -1,24 +1,27 @@
 class RiskEngine:
 
-    def __init__(self):
+    def __init__(self, decay_step=2):
         self.score = 0
+        self.decay_step = decay_step
 
     def update_score(self, violation):
+        weights = {
+            "PHONE DETECTED": 50,
+            "MULTIPLE PERSON DETECTED": 60,
+            "LOOKING LEFT": 10,
+            "LOOKING RIGHT": 10,
+            "NO FACE": 20,
+            "TAB SWITCH": 25,
+            "WINDOW BLUR": 15,
+            "MULTIPLE TAB SWITCHES": 35,
+            "IDLE ACTIVITY": 10,
+        }
 
-        if violation == "PHONE DETECTED":
-            self.score += 50
+        self.score += weights.get(violation, 0)
+        self.score = min(self.score, 100)
 
-        elif violation == "PERSON DETECTED":
-            self.score += 60
-
-        elif violation == "LOOKING LEFT":
-            self.score += 10
-
-        elif violation == "LOOKING RIGHT":
-            self.score += 10
-
-        elif violation == "NO FACE":
-            self.score += 20
+    def cool_down(self):
+        self.score = max(0, self.score - self.decay_step)
 
     def get_score(self):
         return self.score
@@ -26,7 +29,7 @@ class RiskEngine:
     def get_level(self):
 
         if self.score >= 90:
-            return "TERMINATE EXAM"
+            return "TERMINATE"
 
         elif self.score >= 60:
             return "FLAGGED"

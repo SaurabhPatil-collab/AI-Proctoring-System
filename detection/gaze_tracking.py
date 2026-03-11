@@ -16,7 +16,6 @@ class GazeTracker:
     def process_frame(self, frame):
 
         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-
         results = self.face_mesh.process(rgb)
 
         h, w, _ = frame.shape
@@ -27,25 +26,22 @@ class GazeTracker:
 
             face_landmarks = results.multi_face_landmarks[0]
 
-            # Important facial landmarks
             nose = face_landmarks.landmark[1]
             left_face = face_landmarks.landmark[234]
             right_face = face_landmarks.landmark[454]
 
-            # Convert to pixel coordinates
             nx = int(nose.x * w)
             lx = int(left_face.x * w)
             rx = int(right_face.x * w)
 
-            face_width = rx - lx
+            face_width = max(rx - lx, 1)
             nose_ratio = (nx - lx) / face_width
 
-            # Detect head direction
             if nose_ratio < 0.35:
-                status = "LEFT"
+                status = "LOOKING LEFT"
 
             elif nose_ratio > 0.65:
-                status = "RIGHT"
+                status = "LOOKING RIGHT"
 
             else:
                 status = "CENTER"

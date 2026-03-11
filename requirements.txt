@@ -1,6 +1,6 @@
-opencv-python
-mediapipe
+opencv-python==4.11.0.86
+mediapipe==0.10.21
 ultralytics
 fastapi
 uvicorn
-numpy
+numpy==1.26.4

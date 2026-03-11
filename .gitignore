@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+evidence/
+logs/
+database/proctoring.db
+
+.env
+.idea/
+.vscode/

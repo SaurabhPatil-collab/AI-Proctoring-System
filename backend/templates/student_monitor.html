@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Student Monitor</title>
+<style>
+body{margin:0;font-family:"Segoe UI",sans-serif;background:#08101d;color:#eff6ff;display:flex;align-items:center;justify-content:center;min-height:100vh;}
+.panel{max-width:760px;width:100%;margin:24px;background:#10233b;border:1px solid rgba(255,255,255,0.08);border-radius:18px;padding:24px;box-shadow:0 18px 40px rgba(0,0,0,0.3);}
+h1{margin-top:0;} .muted{color:#9db4c9;} .list{margin-top:18px;padding-left:18px;} .status{margin-top:18px;padding:14px;border-radius:12px;background:#16314f;} .pill{display:inline-block;padding:6px 10px;border-radius:999px;background:#1f466f;color:#8fd3ff;font-weight:700;}
+</style>
+</head>
+<body>
+<div class="panel">
+  <div class="pill">Student Monitoring Page</div>
+  <h1>Assessment Activity Tracking</h1>
+  <p class="muted">Keep this tab active during the assessment. Browser tab switches, focus loss, and inactivity events are reported to the proctoring backend.</p>
+  <div class="status" id="status">Preparing monitoring...</div>
+  <ul class="list">
+    <li>Do not switch tabs during the exam.</li>
+    <li>Do not minimize or blur the browser window.</li>
+    <li>Keep interacting with the exam page when required.</li>
+  </ul>
+</div>
+<script>
+const statusBox = document.getElementById("status");
+let lastActivityAt = Date.now();
+
+async function sendEvent(eventType, details = {}) {
+  statusBox.textContent = `Last event sent: ${eventType}`;
+  try {
+    await fetch("/activity/event", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ event_type: eventType, details: details })
+    });
+  } catch (error) {
+    statusBox.textContent = `Could not send ${eventType}. Backend may be offline.`;
+  }
+}
+
+function markActivity() {
+  lastActivityAt = Date.now();
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    sendEvent("TAB_HIDDEN", { state: "hidden" });
+  } else {
+    sendEvent("TAB_VISIBLE", { state: "visible" });
+  }
+  markActivity();
+});
+
+window.addEventListener("blur", () => sendEvent("WINDOW_BLUR", { reason: "window_lost_focus" }));
+window.addEventListener("focus", () => { sendEvent("WINDOW_FOCUS", { reason: "window_focus_restored" }); markActivity(); });
+["mousemove", "keydown", "click", "scroll"].forEach((eventName) => {
+  window.addEventListener(eventName, markActivity, { passive: true });
+});
+
+setInterval(() => {
+  if (Date.now() - lastActivityAt > 30000) {
+    sendEvent("IDLE", { idle_seconds: 30 });
+    markActivity();
+  }
+}, 10000);
+
+sendEvent("SESSION_STARTED", { page: "student-monitor" });
+statusBox.textContent = "Monitoring active. Keep this page visible during the assessment.";
+</script>
+</body>
+</html>

@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Proctor Dashboard</title>
+<style>
+:root{
+  --bg:#07111f;
+  --panel:#10233b;
+  --panel-soft:#16314f;
+  --text:#ecf5ff;
+  --muted:#9db4c9;
+  --safe:#39d98a;
+  --warning:#ffcc66;
+  --flagged:#ff8a5b;
+  --terminate:#ff4d6d;
+  --link:#8fd3ff;
+}
+*{box-sizing:border-box;}
+body{margin:0;font-family:"Segoe UI",sans-serif;color:var(--text);background:radial-gradient(circle at top,#12385d 0%,#07111f 55%,#030813 100%);}
+.container{max-width:1280px;margin:0 auto;padding:24px;}
+.hero{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-bottom:24px;}
+.hero h1{margin:0;font-size:2.2rem;}
+.hero p{color:var(--muted);margin:8px 0 0;}
+.grid{display:grid;grid-template-columns:1.8fr 1fr;gap:20px;}
+.card{background:rgba(16,35,59,0.88);border:1px solid rgba(255,255,255,0.08);border-radius:18px;padding:18px;box-shadow:0 18px 45px rgba(0,0,0,0.25);}
+.stream{width:100%;border-radius:14px;display:block;background:#000;}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:20px;}
+.stat{background:var(--panel-soft);border-radius:14px;padding:14px;}
+.stat span{display:block;color:var(--muted);font-size:0.85rem;margin-bottom:6px;}
+.stat strong{font-size:1.1rem;}
+.badge{display:inline-block;padding:8px 12px;border-radius:999px;font-weight:700;letter-spacing:0.03em;}
+.badge.safe{background:rgba(57,217,138,0.18);color:var(--safe);}
+.badge.warning{background:rgba(255,204,102,0.18);color:var(--warning);}
+.badge.flagged{background:rgba(255,138,91,0.18);color:var(--flagged);}
+.badge.terminate{background:rgba(255,77,109,0.18);color:var(--terminate);}
+.three-col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;margin-top:20px;}
+.list{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:10px;max-height:340px;overflow:auto;}
+.list li{background:var(--panel-soft);border-radius:12px;padding:12px;}
+.line{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;}
+.muted{color:var(--muted);}
+.meter{height:10px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden;margin-top:8px;}
+.meter > div{height:100%;background:linear-gradient(90deg,var(--safe),var(--warning),var(--terminate));width:0%;transition:width 0.3s ease;}
+.kv{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:10px;}
+.kv div{padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.06);}
+.toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px;}
+.toolbar a{color:var(--link);text-decoration:none;font-weight:600;}
+.toolbar a:hover{text-decoration:underline;}
+@media (max-width: 980px){.grid,.three-col,.stats{grid-template-columns:1fr;}.hero{align-items:flex-start;flex-direction:column;}}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="hero">
+    <div>
+      <h1>AI Proctoring Dashboard</h1>
+      <p>Live multimodal monitoring with webcam analysis, browser activity tracking, risk escalation, and exportable reports.</p>
+      <div class="toolbar">
+        <span class="muted">Current session:</span>
+        <strong id="sessionId">Loading...</strong>
+        <a href="/report/export.csv" target="_blank" rel="noreferrer">Download CSV Report</a>
+        <a href="/student-monitor" target="_blank" rel="noreferrer">Open Student Monitor</a>
+      </div>
+    </div>
+    <div id="statusBadge" class="badge safe">SAFE</div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><span>Risk Score</span><strong id="riskScore">0</strong><div class="meter"><div id="riskMeter"></div></div></div>
+    <div class="stat"><span>Gaze Status</span><strong id="gazeStatus">STARTING</strong></div>
+    <div class="stat"><span>Last Violation</span><strong id="lastViolation">None</strong></div>
+    <div class="stat"><span>Vision Events</span><strong id="totalEvents">0</strong></div>
+    <div class="stat"><span>Browser Events</span><strong id="activityEvents">0</strong></div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Live Camera</h2>
+      <img class="stream" src="/video" alt="Live proctor stream">
+    </div>
+    <div class="card">
+      <h2>Session Summary</h2>
+      <div class="kv">
+        <div class="muted">Session started</div><div id="sessionStarted">-</div>
+        <div class="muted">Session status</div><div id="sessionStatus">ACTIVE</div>
+        <div class="muted">Highest risk level</div><div id="highestRisk">SAFE</div>
+        <div class="muted">Dominant violation</div><div id="dominantViolation">None</div>
+        <div class="muted">Average risk score</div><div id="averageRisk">0</div>
+        <div class="muted">Last event at</div><div id="lastEventAt">-</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="three-col">
+    <div class="card"><h2>Violation Counts</h2><ul id="counts" class="list"></ul></div>
+    <div class="card"><h2>Recent Vision Events</h2><ul id="events" class="list"></ul></div>
+    <div class="card"><h2>Recent Browser Activity</h2><ul id="activity" class="list"></ul></div>
+  </div>
+</div>
+
+<script>
+function statusClass(level){
+  const normalized = (level || "SAFE").toLowerCase();
+  if (normalized === "terminate") return "terminate";
+  if (normalized === "flagged") return "flagged";
+  if (normalized === "warning") return "warning";
+  return "safe";
+}
+function renderCounts(counts){
+  const list = document.getElementById("counts"); list.innerHTML = "";
+  const entries = Object.entries(counts || {});
+  if (!entries.length){ list.innerHTML = '<li><div class="muted">No violations yet.</div></li>'; return; }
+  entries.forEach(([name, total]) => { const li = document.createElement("li"); li.innerHTML = `<div class="line"><strong>${name}</strong><span>${total}</span></div>`; list.appendChild(li); });
+}
+function renderEvents(items){
+  const list = document.getElementById("events"); list.innerHTML = "";
+  if (!items.length){ list.innerHTML = '<li><div class="muted">No recent vision events.</div></li>'; return; }
+  items.forEach((item) => { const li = document.createElement("li"); li.innerHTML = `<div class="line"><strong>${item.violation}</strong><span class="muted">${item.timestamp}</span></div><div class="muted">Risk: ${item.risk_score} | Level: ${item.risk_level}</div><div class="muted">Source: ${item.source}</div>`; list.appendChild(li); });
+}
+function renderActivity(items){
+  const list = document.getElementById("activity"); list.innerHTML = "";
+  if (!items.length){ list.innerHTML = '<li><div class="muted">No browser activity events.</div></li>'; return; }
+  items.forEach((item) => { const li = document.createElement("li"); li.innerHTML = `<div class="line"><strong>${item.event_type}</strong><span class="muted">${item.timestamp}</span></div><div class="muted">${JSON.stringify(item.details || {})}</div>`; list.appendChild(li); });
+}
+function applyState(statusData){
+  const summary = statusData.summary || {};
+  const session = statusData.session || {};
+  document.getElementById("sessionId").textContent = session.id || "Unknown";
+  document.getElementById("sessionStarted").textContent = session.started_at || "-";
+  document.getElementById("sessionStatus").textContent = session.status || "ACTIVE";
+  document.getElementById("riskScore").textContent = statusData.risk_score || 0;
+  document.getElementById("gazeStatus").textContent = statusData.gaze || "STARTING";
+  document.getElementById("lastViolation").textContent = statusData.last_violation || "None";
+  document.getElementById("totalEvents").textContent = summary.total_events || 0;
+  document.getElementById("activityEvents").textContent = summary.activity_events || 0;
+  document.getElementById("highestRisk").textContent = summary.highest_risk_level || "SAFE";
+  document.getElementById("lastEventAt").textContent = summary.last_event_at || "-";
+  document.getElementById("riskMeter").style.width = `${Math.max(0, Math.min(100, statusData.risk_score || 0))}%`;
+  const badge = document.getElementById("statusBadge");
+  badge.textContent = statusData.risk_level || "SAFE";
+  badge.className = `badge ${statusClass(statusData.risk_level)}`;
+  renderCounts(summary.counts || {});
+  renderEvents(statusData.recent_violations || []);
+  renderActivity(statusData.recent_activity || []);
+}
+async function loadReportMetrics(){
+  const reportRes = await fetch("/report?limit=20&session_only=true");
+  const reportData = await reportRes.json();
+  document.getElementById("dominantViolation").textContent = reportData.dominant_violation || "None";
+  document.getElementById("averageRisk").textContent = reportData.average_risk_score || 0;
+}
+const ws = new WebSocket(`ws://${window.location.host}/ws/admin`);
+ws.onmessage = async (event) => { applyState(JSON.parse(event.data)); await loadReportMetrics(); };
+ws.onclose = () => { setTimeout(() => window.location.reload(), 3000); };
+</script>
+</body>
+</html>

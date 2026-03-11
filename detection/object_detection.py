@@ -1,86 +1,54 @@
-import cv2
-import time
-import os
-import sys
 from ultralytics import YOLO
+import cv2
 
-# Fix import path
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from database.logger import log_violation
+class ObjectDetector:
 
-# Load YOLO model
-model = YOLO("yolov8n.pt")
+    def __init__(self):
 
-cap = cv2.VideoCapture(0)
+        self.model = YOLO("models/yolov8n.pt")
 
-last_log_time = 0
-log_interval = 3
+    def detect(self, frame):
 
-while True:
+        results = self.model(frame)
 
-    ret, frame = cap.read()
+        person_count = 0
+        phone_detected = False
 
-    if not ret:
-        break
+        for r in results:
 
-    frame = cv2.flip(frame,1)
+            boxes = r.boxes
 
-    results = model(frame)
+            for box in boxes:
 
-    status = "SAFE"
+                cls = int(box.cls[0])
+                label = self.model.names[cls]
 
-    for r in results:
+                x1, y1, x2, y2 = map(int, box.xyxy[0])
 
-        boxes = r.boxes
+                cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
+                cv2.putText(
+                    frame,
+                    label,
+                    (x1, y1 - 10),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.6,
+                    (0, 255, 0),
+                    2,
+                )
 
-        for box in boxes:
+                if label == "person":
+                    person_count += 1
 
-            cls = int(box.cls[0])
+                if label == "cell phone":
+                    phone_detected = True
 
-            label = model.names[cls]
+        violations = []
 
-            if label in ["cell phone","laptop","book"]:
+        if person_count > 1:
+            violations.append("MULTIPLE PERSON DETECTED")
 
-                status = f"{label.upper()} DETECTED"
+        if phone_detected:
+            violations.append("PHONE DETECTED")
 
-                current_time = time.time()
-
-                if current_time - last_log_time > log_interval:
-
-                    log_violation(status)
-
-                    last_log_time = current_time
-
-            if label == "person":
-
-                status = "PERSON DETECTED"
-
-            x1,y1,x2,y2 = map(int,box.xyxy[0])
-
-            cv2.rectangle(frame,(x1,y1),(x2,y2),(0,255,0),2)
-
-            cv2.putText(frame,label,(x1,y1-10),
-                        cv2.FONT_HERSHEY_SIMPLEX,
-                        0.8,(0,255,0),2)
-
-    if status == "SAFE":
-        color = (0,255,0)
-    else:
-        color = (0,0,255)
-
-    cv2.putText(frame,
-                f"STATUS: {status}",
-                (20,50),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                1,
-                color,
-                2)
-
-    cv2.imshow("AI Proctoring - Object Detection",frame)
-
-    if cv2.waitKey(1) & 0xFF == 27:
-        break
-
-cap.release()
-cv2.destroyAllWindows()
+        return frame, violations

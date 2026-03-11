@@ -1,62 +1,34 @@
 import cv2
+import numpy as np
 
-from detection.gaze_tracking import GazeTracker
-from engine.risk_engine import RiskEngine
+from engine.proctor_service import ProctoringService
 
 
 def main():
+    service = ProctoringService()
 
-    cap = cv2.VideoCapture(0)
+    try:
+        service.start()
 
-    gaze = GazeTracker()
-    risk = RiskEngine()
+        while True:
+            frame_bytes = service.get_frame_bytes()
 
-    while True:
+            if not frame_bytes:
+                cv2.waitKey(30)
+                continue
 
-        ret, frame = cap.read()
+            frame = cv2.imdecode(np.frombuffer(frame_bytes, dtype="uint8"), cv2.IMREAD_COLOR)
 
-        if not ret:
-            break
+            if frame is None:
+                continue
 
-        frame = cv2.flip(frame,1)
+            cv2.imshow("AI Proctoring System", frame)
 
-        # Detect gaze
-        gaze_status = gaze.process_frame(frame)
-
-        # Update risk score
-        risk.update_score(gaze_status)
-
-        score = risk.get_score()
-        level = risk.get_level()
-
-        # Display gaze
-        cv2.putText(frame,
-                    f"GAZE: {gaze_status}",
-                    (20,40),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    0.9,(0,255,0),2)
-
-        # Display risk score
-        cv2.putText(frame,
-                    f"RISK SCORE: {score}",
-                    (20,80),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    0.9,(0,0,255),2)
-
-        # Display risk level
-        cv2.putText(frame,
-                    f"STATUS: {level}",
-                    (20,120),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    0.9,(0,0,255),2)
-
-        cv2.imshow("AI Proctoring System", frame)
-
-        if cv2.waitKey(1) & 0xFF == 27:
-            break
-
-    cap.release()
-    cv2.destroyAllWindows()
+            if cv2.waitKey(1) & 0xFF == 27:
+                break
+    finally:
+        service.stop()
+        cv2.destroyAllWindows()
 
 
 if __name__ == "__main__":
