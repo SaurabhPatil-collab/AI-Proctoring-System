@@ -29,6 +29,42 @@ Real-time multimodal proctoring system for interview and assessment monitoring u
 - Docker
 - AWS-ready deployment pattern
 
+## Project Structure
+
+- `backend/` - API and web pages
+- `backend/api.py` - FastAPI routes
+- `backend/auth.py` - admin login
+- `backend/templates/dashboard.html` - admin dashboard
+- `backend/templates/student_monitor.html` - student activity page
+
+- `database/` - data and logs
+- `database/evidence.py` - save screenshots
+- `database/logger.py` - text logger
+- `database/storage.py` - SQLite storage
+- `database/__init__.py` - package setup
+
+- `detection/` - detection logic
+- `detection/camera_test.py` - camera testing
+- `detection/face_detection.py` - face helpers
+- `detection/gaze_tracking.py` - gaze tracking
+- `detection/object_detection.py` - phone/person detection
+- `detection/proctor_engine.py` - legacy engine
+- `detection/__init__.py` - package setup
+
+- `engine/` - core runtime
+- `engine/proctor_service.py` - live monitoring
+- `engine/risk_engine.py` - risk scoring
+
+- `models/` - model files
+- `models/yolov8n.pt` - YOLO weights
+
+- `main.py` - desktop runner
+- `README.md` - project guide
+- `requirements.txt` - dependencies list
+- `Dockerfile` - Docker setup
+- `.dockerignore` - Docker ignore
+- `.gitignore` - Git ignore
+
 ## Main Endpoints
 
 - `/dashboard` - Admin monitoring dashboard
@@ -42,6 +78,8 @@ Real-time multimodal proctoring system for interview and assessment monitoring u
 - `/ws/admin` - Live WebSocket updates for admin monitoring
 
 ## Local Run
+
+Open the project folder in VS Code and use the terminal.
 
 Create and activate a virtual environment, then install dependencies:
 
@@ -70,11 +108,38 @@ Open:
 - Admin dashboard: [http://127.0.0.1:8000/dashboard](http://127.0.0.1:8000/dashboard)
 - Student monitor: [http://127.0.0.1:8000/student-monitor](http://127.0.0.1:8000/student-monitor)
 
-Run the desktop camera window instead:
+## How To Run Modules
+
+Run the web module:
+
+```powershell
+python -m uvicorn backend.api:app --reload
+```
+
+Use this mode for:
+
+- Admin dashboard
+- Student monitor page
+- API endpoints
+- WebSocket monitoring
+
+Run the desktop module:
 
 ```powershell
 python main.py
 ```
+
+Use this mode for:
+
+- Local desktop camera window
+- Direct OpenCV monitoring
+
+Important:
+
+- `backend.api` runs the web backend
+- `/dashboard` opens the admin view
+- `/student-monitor` opens the browser activity page
+- `main.py` runs the desktop camera version
 
 ## Docker Run
 
